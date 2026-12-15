@@ -112,6 +112,39 @@ func TestDuplicateAndGapDetection(t *testing.T) {
 	}
 }
 
+func TestGapFailsClosedUntilCapacityIsObserved(t *testing.T) {
+	engine, err := New(time.Millisecond)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := engine.Apply(signal(1, SignalToolCallStarted)); err != nil {
+		t.Fatal(err)
+	}
+	gap := signal(3, SignalToolCallStarted)
+	result, err := engine.Apply(gap)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !result.Gap || len(result.Decisions) != 0 {
+		t.Fatalf("gap result = %#v, want no transition", result)
+	}
+	held, err := engine.Apply(signal(4, SignalToolCallStarted))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(held.Decisions) != 0 {
+		t.Fatalf("post-gap resume was not held: %#v", held)
+	}
+	available := signal(5, SignalInferencePoolCapacity)
+	released, err := engine.Apply(available)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(released.Decisions) != 1 || released.Decisions[0].Action != ActionResume {
+		t.Fatalf("capacity release = %#v, want held resume", released)
+	}
+}
+
 func TestNewEpochResetsSequenceAndFallbackSuspends(t *testing.T) {
 	engine, err := New(time.Millisecond)
 	if err != nil {

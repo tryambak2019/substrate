@@ -714,12 +714,12 @@ func TestUnaryServerInterceptor_SystemPrincipals(t *testing.T) {
 		{"egress gateway mints actor JWT", mtls(egressID), mintJWT, codes.OK},
 		{"egress gateway mints actor certificate", mtls(egressID), mintCert, codes.OK},
 
-		// atenet-router resumes actors. Both it and atenet-egress list actors
+		// atenet-router resumes and suspends actors. Both it and atenet-egress list actors
 		// as their ateapi health check.
 		{"ingress router resumes actor", mtls(routerID), resume, codes.OK},
 		{"ingress router lists actors", mtls(routerID), listAllActors, codes.OK},
 		{"ingress router cannot get actor", mtls(routerID), getActor, codes.PermissionDenied},
-		{"ingress router cannot suspend actor", mtls(routerID), suspend, codes.PermissionDenied},
+		{"ingress router suspends actor", mtls(routerID), suspend, codes.OK},
 		{"ingress router cannot delete actor", mtls(routerID), deleteActor, codes.PermissionDenied},
 		{"ingress router cannot get egress policy", mtls(routerID), getEgress, codes.PermissionDenied},
 		{"ingress router cannot create worker", mtls(routerID), createWorker, codes.PermissionDenied},

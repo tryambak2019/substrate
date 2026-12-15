@@ -286,6 +286,12 @@ var defaultRPCPermissions = map[string]rpcRule{
 	ateapi.Control_SuspendActor_FullMethodName: rule(checksOf(func(r *ateapi.SuspendActorRequest) ([]check, field.ErrorList) {
 		return onActor(RelationCanSuspend, r.GetActor(), field.NewPath("actor"))
 	})),
+	ateapi.Control_ApplyTopology2Signal_FullMethodName: rule(checksOf(func(r *ateapi.Topology2SignalRequest) ([]check, field.ErrorList) {
+		ref := &ateapi.ObjectRef{Atespace: r.GetAtespace(), Name: r.GetActorName()}
+		resume, resumeErrs := onActor(RelationCanResume, ref, field.NewPath("atespace"))
+		suspend, suspendErrs := onActor(RelationCanSuspend, ref, field.NewPath("atespace"))
+		return both(resume, resumeErrs, suspend, suspendErrs)
+	})),
 	ateapi.Control_RevertActor_FullMethodName: rule(checksOf(func(r *ateapi.RevertActorRequest) ([]check, field.ErrorList) {
 		return onActor(RelationCanRevert, r.GetActor(), field.NewPath("actor"))
 	})),

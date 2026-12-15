@@ -61,6 +61,9 @@ type Signal struct {
 // Decision records the policy result and the signal that caused it.
 type Decision struct {
 	Action     Action
+	Atespace   string
+	ActorName  string
+	ActorUID   string
 	SessionKey string
 	SignalID   string
 	Reason     string
@@ -115,6 +118,13 @@ func (e *Engine) Apply(signal Signal) (Result, error) {
 	}
 	result.Gap = signal.Sequence > e.lastSequence+1
 	e.lastSequence = signal.Sequence
+	if result.Gap {
+		// Missing advisory state can make a resume unsafe. Drop held decisions
+		// and require a fresh capacity observation before any later resume.
+		e.saturated = true
+		clear(e.heldResumes)
+		return result, nil
+	}
 
 	switch signal.Kind {
 	case SignalSessionWaits:
@@ -154,6 +164,9 @@ func (e *Engine) TimerFallback(sessionKey, cause string) (Decision, error) {
 func decision(action Action, signal Signal, reason string) Decision {
 	return Decision{
 		Action:     action,
+		Atespace:   signal.Atespace,
+		ActorName:  signal.ActorName,
+		ActorUID:   signal.ActorUID,
 		SessionKey: signal.SessionKey,
 		SignalID:   signal.ID,
 		Reason:     reason,

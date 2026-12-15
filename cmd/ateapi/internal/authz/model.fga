@@ -201,9 +201,10 @@ type actor
     define can_mint_actor_jwt: egress_gateway from parent_atespace
     define can_mint_actor_certificate: egress_gateway from parent_atespace
 
-    # Data Plane Ingress: Routers (or editors) can resume
+    # Data Plane Ingress: Routers (or editors) can resume and suspend through
+    # the authenticated Topology-2 policy RPC.
     define can_resume: [user] or editor from parent_atespace or ingress_router from parent_atespace
 
     # Lifecycle Operations
-    define can_suspend: [user] or editor from parent_atespace
+    define can_suspend: [user] or editor from parent_atespace or ingress_router from parent_atespace
     define can_revert: [user] or editor from parent_atespace

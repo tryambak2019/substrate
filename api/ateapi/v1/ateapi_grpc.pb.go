@@ -38,6 +38,7 @@ const (
 	Control_UpdateActor_FullMethodName                         = "/substrate.ateapi.v1.Control/UpdateActor"
 	Control_SuspendActor_FullMethodName                        = "/substrate.ateapi.v1.Control/SuspendActor"
 	Control_ResumeActor_FullMethodName                         = "/substrate.ateapi.v1.Control/ResumeActor"
+	Control_ApplyTopology2Signal_FullMethodName                = "/substrate.ateapi.v1.Control/ApplyTopology2Signal"
 	Control_RevertActor_FullMethodName                         = "/substrate.ateapi.v1.Control/RevertActor"
 	Control_DeleteActor_FullMethodName                         = "/substrate.ateapi.v1.Control/DeleteActor"
 	Control_GetActorEgressPolicy_FullMethodName                = "/substrate.ateapi.v1.Control/GetActorEgressPolicy"
@@ -112,6 +113,10 @@ type ControlClient interface {
 	SuspendActor(ctx context.Context, in *SuspendActorRequest, opts ...grpc.CallOption) (*SuspendActorResponse, error)
 	// Resume an actor from its latest snapshot.
 	ResumeActor(ctx context.Context, in *ResumeActorRequest, opts ...grpc.CallOption) (*ResumeActorResponse, error)
+	// Apply one authenticated router lifecycle observation and execute any
+	// resulting actor lifecycle transition. Delivery is idempotent within a
+	// publisher epoch and every accepted signal is explicitly acknowledged.
+	ApplyTopology2Signal(ctx context.Context, in *Topology2SignalRequest, opts ...grpc.CallOption) (*Topology2SignalResponse, error)
 	// Revert an actor to SUSPENDED state at its durable snapshot.
 	// Only crashed or running actors, or suspended actors with a node-local
 	// snapshot, can be reverted. A suspended actor without a node-local snapshot
@@ -313,6 +318,16 @@ func (c *controlClient) ResumeActor(ctx context.Context, in *ResumeActorRequest,
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(ResumeActorResponse)
 	err := c.cc.Invoke(ctx, Control_ResumeActor_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *controlClient) ApplyTopology2Signal(ctx context.Context, in *Topology2SignalRequest, opts ...grpc.CallOption) (*Topology2SignalResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(Topology2SignalResponse)
+	err := c.cc.Invoke(ctx, Control_ApplyTopology2Signal_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -877,6 +892,10 @@ type ControlServer interface {
 	SuspendActor(context.Context, *SuspendActorRequest) (*SuspendActorResponse, error)
 	// Resume an actor from its latest snapshot.
 	ResumeActor(context.Context, *ResumeActorRequest) (*ResumeActorResponse, error)
+	// Apply one authenticated router lifecycle observation and execute any
+	// resulting actor lifecycle transition. Delivery is idempotent within a
+	// publisher epoch and every accepted signal is explicitly acknowledged.
+	ApplyTopology2Signal(context.Context, *Topology2SignalRequest) (*Topology2SignalResponse, error)
 	// Revert an actor to SUSPENDED state at its durable snapshot.
 	// Only crashed or running actors, or suspended actors with a node-local
 	// snapshot, can be reverted. A suspended actor without a node-local snapshot
@@ -1048,6 +1067,9 @@ func (UnimplementedControlServer) SuspendActor(context.Context, *SuspendActorReq
 }
 func (UnimplementedControlServer) ResumeActor(context.Context, *ResumeActorRequest) (*ResumeActorResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ResumeActor not implemented")
+}
+func (UnimplementedControlServer) ApplyTopology2Signal(context.Context, *Topology2SignalRequest) (*Topology2SignalResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ApplyTopology2Signal not implemented")
 }
 func (UnimplementedControlServer) RevertActor(context.Context, *RevertActorRequest) (*RevertActorResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method RevertActor not implemented")
@@ -1318,6 +1340,24 @@ func _Control_ResumeActor_Handler(srv interface{}, ctx context.Context, dec func
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(ControlServer).ResumeActor(ctx, req.(*ResumeActorRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Control_ApplyTopology2Signal_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(Topology2SignalRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ControlServer).ApplyTopology2Signal(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Control_ApplyTopology2Signal_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ControlServer).ApplyTopology2Signal(ctx, req.(*Topology2SignalRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -2320,6 +2360,10 @@ var Control_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "ResumeActor",
 			Handler:    _Control_ResumeActor_Handler,
+		},
+		{
+			MethodName: "ApplyTopology2Signal",
+			Handler:    _Control_ApplyTopology2Signal_Handler,
 		},
 		{
 			MethodName: "RevertActor",

@@ -16,8 +16,10 @@ package controlapi
 
 import (
 	"context"
+	"fmt"
 	"maps"
 	"sync"
+	"time"
 
 	"go.ate.dev/substrate/api/ateapi/v1"
 	"go.ate.dev/substrate/api/objectstore/v1"
@@ -27,6 +29,7 @@ import (
 	"go.ate.dev/substrate/internal/localjwtauthority"
 	"go.ate.dev/substrate/internal/preview"
 	"go.ate.dev/substrate/internal/resources"
+	"go.ate.dev/substrate/internal/topology2policy"
 	"go.ate.dev/substrate/internal/volume"
 )
 
@@ -51,9 +54,11 @@ type RPCService struct {
 	objectStorePlugin   objectstore.ControlProviderClient
 	gates               *preview.Gates
 
-	actorJWTIssuer string
-	actorIDJWTPool localjwtauthority.Pool
-	actorIDCAPool  localca.Pool
+	actorJWTIssuer   string
+	actorIDJWTPool   localjwtauthority.Pool
+	actorIDCAPool    localca.Pool
+	topology2        *topology2policy.Engine
+	topology2Control topology2ActorControl
 }
 
 var _ ateapi.ControlServer = (*RPCService)(nil)
@@ -94,6 +99,10 @@ func NewRPCService(
 	snapshotLocation string,
 	gates *preview.Gates,
 ) (*RPCService, *ServiceImpl) {
+	topology2, err := topology2policy.New(250 * time.Millisecond)
+	if err != nil {
+		panic(fmt.Sprintf("construct topology-2 policy: %v", err))
+	}
 	impl := newServiceImpl(persistence, gates)
 	impl.clusterSnapshotLocation = snapshotLocation
 	s := &RPCService{
@@ -108,8 +117,10 @@ func NewRPCService(
 		actorIDJWTPool:      actorIDJWTPool,
 		gates:               gates,
 		actorIDCAPool:       actorIDCAPool,
+		topology2:           topology2,
 	}
 	s.actorWorkflow = NewActorWorkflow(impl, workerCache, dialer, instruments, egressGatewayAddress, s, objectStorePlugin, gates)
+	s.topology2Control = s
 	s.actorWorkflow.clusterSnapshotLocation = snapshotLocation
 	s.workerWorkflow = NewWorkerWorkflow(impl, dialer, gates)
 	return s, impl

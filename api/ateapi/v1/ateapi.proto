@@ -50,6 +50,13 @@ service Control {
     option (method).resource = "Actor";
   }
 
+  // Apply one authenticated router lifecycle observation and execute any
+  // resulting actor lifecycle transition. Delivery is idempotent within a
+  // publisher epoch and every accepted signal is explicitly acknowledged.
+  rpc ApplyTopology2Signal(Topology2SignalRequest) returns (Topology2SignalResponse) {
+    option (method).resource = "Actor";
+  }
+
   // Revert an actor to SUSPENDED state at its durable snapshot.
   // Only crashed or running actors, or suspended actors with a node-local
   // snapshot, can be reverted. A suspended actor without a node-local snapshot
@@ -4354,4 +4361,35 @@ extend google.protobuf.MethodOptions {
 
 extend google.protobuf.FieldOptions {
   FieldAnnotation field = 50000;
+}
+
+// Topology2SignalRequest is an advisory observation produced by a trusted
+// inference router. Actor identity is authorization input, never client data.
+message Topology2SignalRequest {
+  int32 version = 1;
+  string id = 2;
+  string publisher_epoch = 3;
+  uint64 sequence = 4;
+  string kind = 5;
+  string atespace = 6;
+  string actor_name = 7;
+  string actor_uid = 8;
+  string session_key = 9;
+  int64 wait_estimate_millis = 10;
+  bool saturated = 11;
+  string turn_end_reason = 12;
+}
+
+message Topology2Decision {
+  string action = 1;
+  string session_key = 2;
+  string signal_id = 3;
+  string reason = 4;
+}
+
+message Topology2SignalResponse {
+  bool duplicate = 1;
+  bool gap = 2;
+  uint64 expected_sequence = 3;
+  repeated Topology2Decision decisions = 4;
 }
