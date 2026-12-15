@@ -77,12 +77,12 @@ type Result struct {
 	Decisions []Decision
 }
 
-// Engine evaluates facts for one cluster signal stream.
+// Engine evaluates facts from the authenticated router publishers in one
+// cluster. Sequence ordering is independent for each publisher epoch.
 type Engine struct {
 	mu            sync.Mutex
 	waitThreshold time.Duration
-	epoch         string
-	lastSequence  uint64
+	lastSequences map[string]uint64
 	saturated     bool
 	heldResumes   map[string]Signal
 }
@@ -94,6 +94,7 @@ func New(waitThreshold time.Duration) (*Engine, error) {
 	}
 	return &Engine{
 		waitThreshold: waitThreshold,
+		lastSequences: make(map[string]uint64),
 		heldResumes:   make(map[string]Signal),
 	}, nil
 }
@@ -107,17 +108,14 @@ func (e *Engine) Apply(signal Signal) (Result, error) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 
-	if e.epoch != signal.PublisherEpoch {
-		e.epoch = signal.PublisherEpoch
-		e.lastSequence = 0
-	}
-	result := Result{Expected: e.lastSequence + 1}
-	if signal.Sequence <= e.lastSequence {
+	lastSequence := e.lastSequences[signal.PublisherEpoch]
+	result := Result{Expected: lastSequence + 1}
+	if signal.Sequence <= lastSequence {
 		result.Duplicate = true
 		return result, nil
 	}
-	result.Gap = signal.Sequence > e.lastSequence+1
-	e.lastSequence = signal.Sequence
+	result.Gap = signal.Sequence > lastSequence+1
+	e.lastSequences[signal.PublisherEpoch] = signal.Sequence
 	if result.Gap {
 		// Missing advisory state can make a resume unsafe. Drop held decisions
 		// and require a fresh capacity observation before any later resume.

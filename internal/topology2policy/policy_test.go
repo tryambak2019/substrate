@@ -172,6 +172,35 @@ func TestNewEpochResetsSequenceAndFallbackSuspends(t *testing.T) {
 	}
 }
 
+func TestInterleavedPublishersKeepIndependentSequenceState(t *testing.T) {
+	engine, err := New(time.Millisecond)
+	if err != nil {
+		t.Fatal(err)
+	}
+	fromA := signal(1, SignalToolCallStarted)
+	if _, err := engine.Apply(fromA); err != nil {
+		t.Fatal(err)
+	}
+	fromB := fromA
+	fromB.ID = "signal-b"
+	fromB.PublisherEpoch = "router-start-b"
+	if result, err := engine.Apply(fromB); err != nil || result.Gap || result.Duplicate {
+		t.Fatalf("first signal from publisher B = %#v, %v", result, err)
+	}
+	duplicate, err := engine.Apply(fromA)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !duplicate.Duplicate || duplicate.Expected != 2 {
+		t.Fatalf("publisher A duplicate = %#v, want duplicate with expected sequence 2", duplicate)
+	}
+	fromA.ID = "signal-a-2"
+	fromA.Sequence = 2
+	if result, err := engine.Apply(fromA); err != nil || result.Gap || result.Duplicate {
+		t.Fatalf("second signal from publisher A = %#v, %v", result, err)
+	}
+}
+
 func TestRejectsIncompleteAndInvalidSignals(t *testing.T) {
 	engine, err := New(time.Millisecond)
 	if err != nil {
