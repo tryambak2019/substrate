@@ -38,7 +38,7 @@ else
   version="topology2-${commit:0:12}"
   image_ref="$("$ko_binary" build ./cmd/ateapi \
     --base-import-paths \
-    --platform=linux/amd64 \
+    --platform=linux/amd64,linux/arm64 \
     --tags="$IMAGE_TAG" \
     --image-label="org.opencontainers.image.source=https://github.com/${GITHUB_REPOSITORY}" \
     --image-label="org.opencontainers.image.revision=${commit}" \
